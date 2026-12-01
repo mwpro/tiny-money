@@ -18,6 +18,7 @@ public class LLMClientStub : ILLMClient
     public object ChatAnswer { get; set; } = new VendorNameAnswer("Żabka");
     public Exception CompleteException { get; set; }
     public ChatRequest LastChatRequest { get; private set; }
+    public int CompleteCalls { get; private set; }
 
     public Task<DecisionsResponse> Decide(object state, IReadOnlyDictionary<string, ChoiceQuestion> questions, CancellationToken ct)
     {
@@ -31,6 +32,7 @@ public class LLMClientStub : ILLMClient
     public Task<ChatResult<T>> Complete<T>(ChatRequest request, CancellationToken ct)
     {
         LastChatRequest = request;
+        CompleteCalls++;
         if (CompleteException != null)
             throw CompleteException;
         return Task.FromResult(new ChatResult<T>("google/gemini-3.8-flash-20260902", (T)ChatAnswer,

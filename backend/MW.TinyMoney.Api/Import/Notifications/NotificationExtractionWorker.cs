@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MW.TinyMoney.Api.Infrastructure;
 
 namespace MW.TinyMoney.Api.Import.Notifications;
 
@@ -31,21 +32,13 @@ public class NotificationExtractionWorker : BackgroundService
             await Process(notification, stoppingToken);
     }
 
-    public async Task Process(PendingNotification notification, CancellationToken ct)
-    {
-        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
-        {
-            try
-            {
-                await ExtractAndImport(notification, ct);
-                return;
-            }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
-            {
-                await HandleFailure(notification, ex, attempt, ct);
-            }
-        }
-    }
+    public Task Process(PendingNotification notification, CancellationToken ct) =>
+        Retry.Run(() => ExtractAndImport(notification, ct), MaxAttempts, RetryDelay,
+            onRetry: ex => _logger.LogWarning(ex, "AI notification extraction failed, retrying"),
+            onGiveUp: ex => _logger.LogError(ex,
+                "Dropped notification, AI extraction failed {Attempts} times. App: {App}, title: {Title}, body: {Body}",
+                MaxAttempts, notification.App, notification.Title, notification.Body),
+            ct);
 
     private async Task ExtractAndImport(PendingNotification notification, CancellationToken ct)
     {
@@ -56,30 +49,14 @@ public class NotificationExtractionWorker : BackgroundService
         var parsed = await extractor.Extract(notification, ct);
         if (parsed == null)
         {
-            LogDropped(notification);
+            _logger.LogWarning("Dropped notification, AI found no transaction. App: {App}, title: {Title}, body: {Body}",
+                notification.App, notification.Title, notification.Body);
             return;
         }
 
-        var transactionId = await importService.ImportNotificationTransaction(parsed, notification.Body,
-            notification.ReceivedAt, ct);
-        _logger.LogInformation("Imported notification as transaction {TransactionId} using AI", transactionId);
+        var result = await importService.ImportNotificationTransaction(parsed, notification.Body, notification.ReceivedAt, ct);
+        if (result is not CommandSuccess<int> success)
+            throw new InvalidOperationException($"Saving the notification transaction failed: {result}");
+        _logger.LogInformation("Imported notification as transaction {TransactionId} using AI", success.Result);
     }
-
-    private async Task HandleFailure(PendingNotification notification, Exception ex, int attempt, CancellationToken ct)
-    {
-        if (attempt < MaxAttempts)
-        {
-            _logger.LogWarning(ex, "AI notification extraction failed, retrying");
-            await Task.Delay(RetryDelay, ct);
-            return;
-        }
-
-        _logger.LogError(ex,
-            "Dropped notification, AI extraction failed {Attempts} times. App: {App}, title: {Title}, body: {Body}",
-            MaxAttempts, notification.App, notification.Title, notification.Body);
-    }
-
-    private void LogDropped(PendingNotification notification) =>
-        _logger.LogWarning("Dropped notification, AI found no transaction. App: {App}, title: {Title}, body: {Body}",
-            notification.App, notification.Title, notification.Body);
 }

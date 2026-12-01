@@ -21,9 +21,10 @@ public class ImportServiceStub : IImportService
     public Task<ICommandResult<int>> ImportSingle(SingleTransactionRequest request, CancellationToken ct)
         => Task.FromResult(SingleResult);
 
-    public Task<int> ImportNotificationTransaction(ParsedNotification parsed, string body, DateTime date, CancellationToken ct)
+    public Task<ICommandResult<int>> ImportNotificationTransaction(ParsedNotification parsed, string body, DateTime date,
+        CancellationToken ct)
     {
         NotificationImports.Add(new NotificationImportCall(parsed, body, date));
-        return Task.FromResult(NotificationImports.Count);
+        return Task.FromResult<ICommandResult<int>>(new CommandSuccess<int>(NotificationImports.Count));
     }
 }

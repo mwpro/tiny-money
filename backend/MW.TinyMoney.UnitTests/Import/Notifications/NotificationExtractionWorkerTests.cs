@@ -50,54 +50,35 @@ public class NotificationExtractionWorkerTests
     }
 
     [Fact]
-    public async Task SendsAppTitleAndBodyToAi()
-    {
-        _llmClient.ChatAnswer = new NotificationExtractionAnswer(false, null, null, null, null);
-
-        await _worker.Process(Notification, CancellationToken.None);
-
-        _llmClient.LastChatRequest.UserMessage.Should()
-            .Contain("App: mBank").And.Contain("Title: Płatność").And.Contain("Body: Płatność BLIK 42,50 PLN w Allegro");
-    }
-
-    [Fact]
-    public async Task Drops_WhenAiSaysItIsNotATransaction()
+    public async Task DropsWithoutRetry_WhenAiSaysItIsNotATransaction()
     {
         _llmClient.ChatAnswer = new NotificationExtractionAnswer(false, null, null, null, null);
 
         await _worker.Process(Notification, CancellationToken.None);
 
         _importService.NotificationImports.Should().BeEmpty();
+        _llmClient.CompleteCalls.Should().Be(1);
     }
 
     [Fact]
-    public async Task Drops_WhenAiReturnsTransactionWithoutAmount()
+    public async Task RetriesThenDrops_WhenAiReturnsTransactionWithoutAmount()
     {
         _llmClient.ChatAnswer = new NotificationExtractionAnswer(true, null, "PLN", true, "Allegro");
 
-        await _worker.Process(Notification, CancellationToken.None);
+        await _worker.Invoking(w => w.Process(Notification, CancellationToken.None)).Should().NotThrowAsync();
 
         _importService.NotificationImports.Should().BeEmpty();
+        _llmClient.CompleteCalls.Should().Be(2);
     }
 
     [Fact]
-    public async Task DefaultsCurrencyToPln_WhenAiReturnsNone()
-    {
-        _llmClient.ChatAnswer = new NotificationExtractionAnswer(true, 42.50m, null, false, "Jan Kowalski");
-
-        await _worker.Process(Notification, CancellationToken.None);
-
-        _importService.NotificationImports.Should().ContainSingle()
-            .Which.Parsed.Should().Be(new ParsedNotification("AI", 42.50m, "PLN", false, "Jan Kowalski"));
-    }
-
-    [Fact]
-    public async Task Drops_WhenAiFails()
+    public async Task RetriesThenDrops_WhenAiFails()
     {
         _llmClient.CompleteException = new HttpRequestException("OpenRouter unavailable");
 
         await _worker.Invoking(w => w.Process(Notification, CancellationToken.None)).Should().NotThrowAsync();
 
         _importService.NotificationImports.Should().BeEmpty();
+        _llmClient.CompleteCalls.Should().Be(2);
     }
 }

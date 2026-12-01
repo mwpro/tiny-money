@@ -9,9 +9,15 @@ namespace MW.TinyMoney.Api.Import.Notifications;
 
 public record NotificationImportRequest(string Body, string App, string Title);
 
+public enum NotificationOutcome
+{
+    Imported,
+    QueuedForAi
+}
+
 public interface INotificationImportService
 {
-    Task Accept(NotificationImportRequest request, CancellationToken ct);
+    Task<ICommandResult<NotificationOutcome>> Accept(NotificationImportRequest request, CancellationToken ct);
 }
 
 public class NotificationImportService : INotificationImportService
@@ -34,24 +40,35 @@ public class NotificationImportService : INotificationImportService
         _logger = logger;
     }
 
-    public async Task Accept(NotificationImportRequest request, CancellationToken ct)
+    public async Task<ICommandResult<NotificationOutcome>> Accept(NotificationImportRequest request, CancellationToken ct)
     {
         var receivedAt = TimeZoneInfo.ConvertTimeFromUtc(_timeProvider.GetUtcNow().UtcDateTime, PolandTimeZone);
 
         var parsed = NotificationParser.TryParse(request.Body);
         if (parsed != null)
         {
-            var transactionId = await _importService.ImportNotificationTransaction(parsed, request.Body, receivedAt, ct);
-            _logger.LogInformation("Imported notification as transaction {TransactionId} using pattern {Pattern}",
-                transactionId, parsed.PatternName);
-            return;
+            var result = await _importService.ImportNotificationTransaction(parsed, request.Body, receivedAt, ct);
+            if (result is not CommandSuccess<int> success)
+                return Reject("Saving the notification transaction failed", request);
+
+            _logger.LogInformation("Imported notification as transaction {TransactionId} using {Source}",
+                success.Result, parsed.Source);
+            return new CommandSuccess<NotificationOutcome>(NotificationOutcome.Imported);
         }
 
         if (!_openRouterOptions.IsEnabled)
-            throw new InvalidOperationException(
-                $"Notification not recognized by any pattern and AI is disabled. App: {request.App}, title: {request.Title}, body: {request.Body}");
+            return Reject("Notification not recognized by any pattern and AI is disabled", request);
 
         if (!_queue.TryEnqueue(new PendingNotification(request.Body, request.App, request.Title, receivedAt)))
-            throw new InvalidOperationException("Notification extraction queue is full");
+            return Reject("Notification extraction queue is full", request);
+
+        return new CommandSuccess<NotificationOutcome>(NotificationOutcome.QueuedForAi);
+    }
+
+    private CommandFailure<NotificationOutcome> Reject(string reason, NotificationImportRequest request)
+    {
+        _logger.LogError("Dropped notification: {Reason}. App: {App}, title: {Title}, body: {Body}",
+            reason, request.App, request.Title, request.Body);
+        return new CommandFailure<NotificationOutcome>(reason);
     }
 }

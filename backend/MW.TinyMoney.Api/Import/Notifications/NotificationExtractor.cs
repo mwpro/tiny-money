@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.Text;
 using System.Threading;
@@ -11,13 +12,18 @@ public record NotificationExtractionAnswer(bool IsTransaction, decimal? Amount, 
 
 public interface INotificationExtractor
 {
-    /// <summary>Returns the transaction found in the notification, or null when it isn't a transaction.</summary>
+    /// <summary>
+    /// Returns the transaction found in the notification, or null when it isn't a transaction.
+    /// Throws <see cref="InvalidAiAnswerException"/> when the AI says it's a transaction but leaves out required fields.
+    /// </summary>
     Task<ParsedNotification> Extract(PendingNotification notification, CancellationToken ct);
 }
 
+public class InvalidAiAnswerException(string message) : Exception(message);
+
 public class NotificationExtractor : INotificationExtractor
 {
-    private const string PatternName = "AI";
+    private const string Source = "AI";
 
     private const string Prompt =
         """
@@ -69,10 +75,12 @@ public class NotificationExtractor : INotificationExtractor
             stopwatch.ElapsedMilliseconds);
 
         var answer = result.Answer;
-        if (answer is not { IsTransaction: true, Amount: > 0, IsExpense: not null })
+        if (answer is { IsTransaction: false })
             return null;
+        if (answer is not { Amount: > 0, IsExpense: not null })
+            throw new InvalidAiAnswerException($"AI returned an incomplete transaction: {answer}");
 
-        return new ParsedNotification(PatternName, answer.Amount.Value,
+        return new ParsedNotification(Source, answer.Amount.Value,
             string.IsNullOrWhiteSpace(answer.Currency) ? "PLN" : answer.Currency.Trim().ToUpperInvariant(),
             answer.IsExpense.Value, answer.Vendor?.Trim());
     }

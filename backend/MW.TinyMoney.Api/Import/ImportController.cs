@@ -32,8 +32,14 @@ public class ImportController : Controller
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> ImportNotification([FromBody] ImportNotificationRequest request, CancellationToken ct)
     {
-        await _notificationImportService.Accept(new NotificationImportRequest(request.Body, request.App, request.Title), ct);
-        return Accepted();
+        var result = await _notificationImportService.Accept(
+            new NotificationImportRequest(request.Body, request.App, request.Title), ct);
+
+        return result switch
+        {
+            CommandSuccess<NotificationOutcome> => Accepted(),
+            _ => StatusCode(StatusCodes.Status400BadRequest)
+        };
     }
 
     [HttpPost("single")]

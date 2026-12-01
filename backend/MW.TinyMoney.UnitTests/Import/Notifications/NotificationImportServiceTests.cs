@@ -6,6 +6,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MW.TinyMoney.Api.AiSuggestions;
+using MW.TinyMoney.Api.Import;
 using MW.TinyMoney.Api.Import.Notifications;
 using MW.TinyMoney.UnitTests.AiSuggestions;
 using MW.TinyMoney.UnitTests.Helpers;
@@ -29,8 +30,10 @@ public class NotificationImportServiceTests
     [Fact]
     public async Task ImportsRecognizedNotification_WithVendorTextAndFullBody()
     {
-        await CreateService().Accept(new NotificationImportRequest(CardPayment, "VeloBank", null), CancellationToken.None);
+        var result = await CreateService().Accept(new NotificationImportRequest(CardPayment, "VeloBank", null), CancellationToken.None);
 
+        result.Should().BeOfType<CommandSuccess<NotificationOutcome>>()
+            .Which.Result.Should().Be(NotificationOutcome.Imported);
         var call = _importService.NotificationImports.Should().ContainSingle().Subject;
         call.Body.Should().Be(CardPayment);
         call.Parsed.Vendor.Should().Be("NETTO 1122 SCO");
@@ -50,31 +53,33 @@ public class NotificationImportServiceTests
     [Fact]
     public async Task QueuesUnrecognizedNotificationForAi()
     {
-        await CreateService().Accept(new NotificationImportRequest(Unknown, "Revolut", "Biedronka"), CancellationToken.None);
+        var result = await CreateService().Accept(new NotificationImportRequest(Unknown, "Revolut", "Biedronka"), CancellationToken.None);
 
+        result.Should().BeOfType<CommandSuccess<NotificationOutcome>>()
+            .Which.Result.Should().Be(NotificationOutcome.QueuedForAi);
         _importService.NotificationImports.Should().BeEmpty();
         _queue.Items.Should().ContainSingle()
             .Which.Should().Be(new PendingNotification(Unknown, "Revolut", "Biedronka", new DateTime(2026, 12, 1, 0, 30, 0)));
     }
 
     [Fact]
-    public async Task Throws_WhenUnrecognizedAndAiDisabled()
+    public async Task Fails_WhenUnrecognizedAndAiDisabled()
     {
-        var act = () => CreateService(OpenRouterTestOptions.Disabled())
+        var result = await CreateService(OpenRouterTestOptions.Disabled())
             .Accept(new NotificationImportRequest(Unknown, null, null), CancellationToken.None);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        result.Should().BeOfType<CommandFailure<NotificationOutcome>>();
         _queue.Items.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task Throws_WhenQueueIsFull()
+    public async Task Fails_WhenQueueIsFull()
     {
         _queue.IsFull = true;
 
-        var act = () => CreateService().Accept(new NotificationImportRequest(Unknown, null, null), CancellationToken.None);
+        var result = await CreateService().Accept(new NotificationImportRequest(Unknown, null, null), CancellationToken.None);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        result.Should().BeOfType<CommandFailure<NotificationOutcome>>();
     }
 
     private class QueueStub : INotificationExtractionQueue

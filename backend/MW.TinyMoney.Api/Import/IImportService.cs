@@ -14,5 +14,5 @@ public interface IImportService
 {
     Task<ICommandResult<ImportResult>> ImportFile(Stream fileStream, string fileType, CancellationToken ct);
     Task<ICommandResult<int>> ImportSingle(SingleTransactionRequest request, CancellationToken ct);
-    Task<int> ImportNotificationTransaction(ParsedNotification parsed, string body, DateTime date, CancellationToken ct);
+    Task<ICommandResult<int>> ImportNotificationTransaction(ParsedNotification parsed, string body, DateTime date, CancellationToken ct);
 }

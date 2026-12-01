@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace MW.TinyMoney.Api.Import.Notifications;
 
-public record ParsedNotification(string PatternName, decimal Amount, string Currency, bool IsExpense, string Vendor);
+public record ParsedNotification(string Source, decimal Amount, string Currency, bool IsExpense, string Vendor);
 
 public record NotificationPattern(string Name, Regex Regex, bool IsExpense);
 

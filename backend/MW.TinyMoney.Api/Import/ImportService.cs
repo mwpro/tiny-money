@@ -56,10 +56,17 @@ public class ImportService : IImportService
         return new CommandSuccess<int>(id);
     }
 
-    public Task<int> ImportNotificationTransaction(ParsedNotification parsed, string body, DateTime date, CancellationToken ct) =>
-        SaveSingle(parsed.Amount, parsed.IsExpense, date, body,
-            vendorName: string.IsNullOrWhiteSpace(parsed.Vendor) ? body : parsed.Vendor,
+    public async Task<ICommandResult<int>> ImportNotificationTransaction(ParsedNotification parsed, string body,
+        DateTime date, CancellationToken ct)
+    {
+        var id = await SaveSingle(parsed.Amount, parsed.IsExpense, date, body, VendorTextFor(parsed, body),
             TransactionPlaceholders.CreatedByNotification, ct);
+        return new CommandSuccess<int>(id);
+    }
+
+    // Vendor matching runs on the captured vendor text, or on the whole notification when none was captured
+    public static string VendorTextFor(ParsedNotification parsed, string body) =>
+        string.IsNullOrWhiteSpace(parsed.Vendor) ? body : parsed.Vendor;
 
     private async Task<int> SaveSingle(decimal amount, bool isExpense, DateTime date, string description,
         string vendorName, string createdBy, CancellationToken ct)

@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using MW.TinyMoney.Api.Import;
+using MW.TinyMoney.Api.Import.Notifications;
 using MW.TinyMoney.UnitTests.Helpers;
 using Xunit;
 
@@ -18,7 +19,7 @@ public class ImportControllerSingleTransactionTests
     public ImportControllerSingleTransactionTests()
     {
         _importService = new ImportServiceStub();
-        _controller = new ImportController(_importService, null);
+        _controller = new ImportController(_importService, new NotificationImportServiceDummy());
     }
 
     [Fact]
@@ -50,4 +51,10 @@ public class ImportControllerSingleTransactionTests
     }
 
     private class UnexpectedResult<T> : ICommandResult<T> { }
+
+    private class NotificationImportServiceDummy : INotificationImportService
+    {
+        public Task<ICommandResult<NotificationOutcome>> Accept(NotificationImportRequest request, CancellationToken ct)
+            => throw new NotImplementedException();
+    }
 }
