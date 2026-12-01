@@ -23,3 +23,13 @@ public class CommandSuccess<TReturnType> : ICommandResult<TReturnType>
 
     public TReturnType Result { get; }
 }
+
+public class CommandFailure<TReturnType> : ICommandResult<TReturnType>
+{
+    public CommandFailure(string reason)
+    {
+        Reason = reason;
+    }
+
+    public string Reason { get; }
+}

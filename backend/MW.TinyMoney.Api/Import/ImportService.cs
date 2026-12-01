@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Dapper;
 using MW.TinyMoney.Api.AiSuggestions;
 using MW.TinyMoney.Api.Categories;
+using MW.TinyMoney.Api.Import.Notifications;
 using MW.TinyMoney.Api.Import.Parsers;
 using MW.TinyMoney.Api.Vendors;
 using MW.TinyMoney.Api.Infrastructure;
@@ -50,34 +51,54 @@ public class ImportService : IImportService
 
     public async Task<ICommandResult<int>> ImportSingle(SingleTransactionRequest request, CancellationToken ct)
     {
+        var id = await SaveSingle(request.Amount, request.IsExpense, request.Date, request.Description,
+            vendorName: request.Description, TransactionPlaceholders.CreatedByImport, ct);
+        return new CommandSuccess<int>(id);
+    }
+
+    public async Task<ICommandResult<int>> ImportNotificationTransaction(ParsedNotification parsed, string body,
+        DateTime date, CancellationToken ct)
+    {
+        var id = await SaveSingle(parsed.Amount, parsed.IsExpense, date, body, VendorTextFor(parsed, body),
+            TransactionPlaceholders.CreatedByNotification, ct);
+        return new CommandSuccess<int>(id);
+    }
+
+    // Vendor matching runs on the captured vendor text, or on the whole notification when none was captured
+    public static string VendorTextFor(ParsedNotification parsed, string body) =>
+        string.IsNullOrWhiteSpace(parsed.Vendor) ? body : parsed.Vendor;
+
+    private async Task<int> SaveSingle(decimal amount, bool isExpense, DateTime date, string description,
+        string vendorName, string createdBy, CancellationToken ct)
+    {
         ct.ThrowIfCancellationRequested();
 
         var now = DateTime.UtcNow;
         int? vendorId = null;
         int? subcategoryId = null;
 
-        if (!string.IsNullOrWhiteSpace(request.Description))
+        if (!string.IsNullOrWhiteSpace(vendorName))
         {
             var matcherTask = _vendorMatchingService.CreateMatcher();
             var categoriesTask = _categoriesStore.GetCategories();
             await Task.WhenAll(matcherTask, categoriesTask);
-            var matchedVendor = matcherTask.Result.Match(request.Description, 1).FirstOrDefault();
+            var matchedVendor = matcherTask.Result.Match(vendorName, 1).FirstOrDefault();
             vendorId = matchedVendor?.Id;
-            subcategoryId = DefaultSubcategoryFor(categoriesTask.Result, matchedVendor, request.IsExpense, request.Date);
+            subcategoryId = DefaultSubcategoryFor(categoriesTask.Result, matchedVendor, isExpense, date);
         }
 
         var transaction = new Transaction.ApiModels.Transaction
         {
-            Amount = request.Amount,
-            IsExpense = request.IsExpense,
-            TransactionDate = request.Date,
-            Description = request.Description,
+            Amount = amount,
+            IsExpense = isExpense,
+            TransactionDate = date,
+            Description = description,
             VendorId = vendorId,
             SubcategoryId = subcategoryId,
             IsVerified = false,
             IsPossibleDuplicate = false,
             CreatedDate = now,
-            CreatedBy = TransactionPlaceholders.CreatedByImport,
+            CreatedBy = createdBy,
             ModifiedDate = now,
             Tags = new List<TagDto>()
         };
@@ -86,7 +107,7 @@ public class ImportService : IImportService
         _transactionStore.SaveTransaction(transaction);
         _aiSuggestionQueue.EnqueueUnrecognized([transaction]);
 
-        return new CommandSuccess<int>(transaction.Id);
+        return transaction.Id;
     }
 
     public async Task<ICommandResult<ImportResult>> ImportFile(Stream fileStream, string fileType, CancellationToken ct)

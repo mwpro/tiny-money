@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MW.TinyMoney.Api.Infrastructure;
 using MW.TinyMoney.Api.Transaction;
 
 namespace MW.TinyMoney.Api.AiSuggestions;
@@ -43,36 +44,23 @@ public class AiSuggestionWorker : BackgroundService
             });
     }
 
-    public async Task Process(int transactionId, CancellationToken ct)
+    public Task Process(int transactionId, CancellationToken ct) =>
+        Retry.Run(() => Suggest(transactionId, ct), MaxAttempts, RetryDelay,
+            onRetry: ex => _logger.LogWarning(ex, "AI suggestion for transaction {TransactionId} failed, retrying", transactionId),
+            onGiveUp: ex => _logger.LogError(ex, "AI suggestion for transaction {TransactionId} failed {Attempts} times, dropping",
+                transactionId, MaxAttempts),
+            ct);
+
+    private async Task Suggest(int transactionId, CancellationToken ct)
     {
-        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
-        {
-            try
-            {
-                await using var scope = _scopeFactory.CreateAsyncScope();
-                var transactionStore = scope.ServiceProvider.GetRequiredService<ITransactionStore>();
-                var suggestionService = scope.ServiceProvider.GetRequiredService<IAiSuggestionService>();
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var transactionStore = scope.ServiceProvider.GetRequiredService<ITransactionStore>();
+        var suggestionService = scope.ServiceProvider.GetRequiredService<IAiSuggestionService>();
 
-                var transaction = await transactionStore.GetTransaction(transactionId);
-                if (transaction == null || transaction.IsVerified)
-                    return;
+        var transaction = await transactionStore.GetTransaction(transactionId);
+        if (transaction == null || transaction.IsVerified)
+            return;
 
-                await suggestionService.Suggest(transaction, ct);
-                return;
-            }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
-            {
-                if (attempt < MaxAttempts)
-                {
-                    _logger.LogWarning(ex, "AI suggestion for transaction {TransactionId} failed, retrying", transactionId);
-                    await Task.Delay(RetryDelay, ct);
-                }
-                else
-                {
-                    _logger.LogError(ex, "AI suggestion for transaction {TransactionId} failed {Attempts} times, dropping",
-                        transactionId, MaxAttempts);
-                }
-            }
-        }
+        await suggestionService.Suggest(transaction, ct);
     }
 }

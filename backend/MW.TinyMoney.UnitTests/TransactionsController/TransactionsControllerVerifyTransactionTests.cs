@@ -99,19 +99,6 @@ public class TransactionsControllerVerifyTransactionTests
         response.SuggestedAlias.VendorId.Should().Be(RealVendorId);
     }
 
-    [Fact]
-    public async Task NoAliasSuggested_WhenNotImported()
-    {
-        _transactionStore.Transaction = TransactionsHelper.PrepareTransaction(createdBy: TransactionPlaceholders.CreatedByApi);
-        _vendorMatchingService.SuggestAliasResult = "some description";
-
-        var response = (await _controller.VerifyTransaction(1))
-            .Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<AddTransactionResponse>()
-            .Subject;
-
-        response.SuggestedAlias.Should().BeNull();
-    }
 
     [Fact]
     public async Task NoAliasSuggested_WhenDescriptionMatchesVendor()

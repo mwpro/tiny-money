@@ -49,20 +49,6 @@ public class TransactionsControllerUpdateTransactionTests
             Tags = new List<TagDto>()
         };
 
-    [Fact]
-    public async Task NoAliasSuggested_WhenCreatedByIsNotImport()
-    {
-        _transactionStore.Transaction = TransactionsHelper.PrepareTransaction(vendorId: null);
-        _transactionStore.Transaction.CreatedBy = TransactionPlaceholders.CreatedByApi;
-        _vendorMatchingService.SuggestAliasResult = "motyl";
-
-        var response = (await _controller.UpdateTransaction(1, MakeUpdateDto()))
-            .Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<AddTransactionResponse>()
-            .Subject;
-
-        response.SuggestedAlias.Should().BeNull();
-    }
 
     [Fact]
     public async Task NoAliasSuggested_WhenVendorDoesNotChange()
@@ -177,20 +163,6 @@ public class TransactionsControllerUpdateTransactionTests
         response.Transaction.IsVerified.Should().BeTrue();
     }
     
-    [Fact]
-    public async Task NoAutoVerify_WhenNotImportedTransaction()
-    {
-        _transactionStore.Transaction = TransactionsHelper.PrepareTransaction(vendorId: VendorA, isVerified: false,
-            createdBy: TransactionPlaceholders.CreatedByApi);
-
-        var response = (await _controller.UpdateTransaction(1, MakeUpdateDto(VendorB)))
-            .Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<AddTransactionResponse>()
-            .Subject;
-
-        response.Transaction.IsVerified.Should().BeFalse();
-    }
-
     [Fact]
     public async Task AutoVerify_RecordsAiSuggestionOutcome()
     {

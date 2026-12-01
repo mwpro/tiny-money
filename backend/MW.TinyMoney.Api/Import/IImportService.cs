@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using MW.TinyMoney.Api.Import.Notifications;
 
 namespace MW.TinyMoney.Api.Import;
 
@@ -13,4 +14,5 @@ public interface IImportService
 {
     Task<ICommandResult<ImportResult>> ImportFile(Stream fileStream, string fileType, CancellationToken ct);
     Task<ICommandResult<int>> ImportSingle(SingleTransactionRequest request, CancellationToken ct);
+    Task<ICommandResult<int>> ImportNotificationTransaction(ParsedNotification parsed, string body, DateTime date, CancellationToken ct);
 }
