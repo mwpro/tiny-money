@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using MW.TinyMoney.Api.Import;
+using MW.TinyMoney.UnitTests.Helpers;
 using Xunit;
 
 namespace MW.TinyMoney.UnitTests.Import;
@@ -17,7 +18,7 @@ public class ImportControllerSingleTransactionTests
     public ImportControllerSingleTransactionTests()
     {
         _importService = new ImportServiceStub();
-        _controller = new ImportController(_importService);
+        _controller = new ImportController(_importService, null);
     }
 
     [Fact]
@@ -46,17 +47,6 @@ public class ImportControllerSingleTransactionTests
 
         result.Should().BeOfType<StatusCodeResult>()
             .Which.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
-    }
-
-    private class ImportServiceStub : IImportService
-    {
-        public ICommandResult<int> SingleResult { get; set; }
-
-        public Task<ICommandResult<ImportResult>> ImportFile(System.IO.Stream fileStream, string fileType, CancellationToken ct)
-            => throw new NotImplementedException();
-
-        public Task<ICommandResult<int>> ImportSingle(SingleTransactionRequest request, CancellationToken ct)
-            => Task.FromResult(SingleResult);
     }
 
     private class UnexpectedResult<T> : ICommandResult<T> { }

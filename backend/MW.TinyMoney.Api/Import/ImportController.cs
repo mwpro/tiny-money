@@ -1,10 +1,12 @@
 using System;
+using System.ComponentModel.DataAnnotations;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using MW.TinyMoney.Api.Import.Notifications;
 
 namespace MW.TinyMoney.Api.Import;
 
@@ -12,16 +14,27 @@ namespace MW.TinyMoney.Api.Import;
 public class ImportController : Controller
 {
     private readonly IImportService _importService;
+    private readonly INotificationImportService _notificationImportService;
 
-    public ImportController(IImportService importService)
+    public ImportController(IImportService importService, INotificationImportService notificationImportService)
     {
         _importService = importService;
+        _notificationImportService = notificationImportService;
     }
 
     public record ImportBankStatementResponse(int NumberOfImportedTransactions, int NumberOfPossibleDuplicates,
         int NumberOfQueuedForAiSuggestion);
     public record ImportSingleRequest(DateTime Date, bool IsExpense, decimal Amount, string Description);
     public record ImportSingleResponse(int Id);
+    public record ImportNotificationRequest([Required] string Body, string App, string Title);
+
+    [HttpPost("notification")]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> ImportNotification([FromBody] ImportNotificationRequest request, CancellationToken ct)
+    {
+        await _notificationImportService.Accept(new NotificationImportRequest(request.Body, request.App, request.Title), ct);
+        return Accepted();
+    }
 
     [HttpPost("single")]
     [ProducesResponseType(typeof(ImportSingleResponse), StatusCodes.Status201Created)]

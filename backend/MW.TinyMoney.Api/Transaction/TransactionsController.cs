@@ -124,10 +124,9 @@ public class TransactionsController : Controller
         }
 
         var vendorChanged = transaction.VendorId != updatedTransaction.Vendor.Id.Value;
-        var isImportedTransaction = string.Equals(transaction.CreatedBy, TransactionPlaceholders.CreatedByImport,
-            StringComparison.OrdinalIgnoreCase);
+        // Only imports create unverified transactions, so editing one counts as verifying it
         var wasVerified = transaction.IsVerified;
-        var autoVerify = isImportedTransaction && !wasVerified;
+        var autoVerify = !wasVerified;
         if (autoVerify)
         {
             transaction.IsVerified = true;
@@ -395,10 +394,8 @@ public class TransactionsController : Controller
     private async Task<SuggestedAliasDto> TrySuggestAlias(ApiModels.Transaction transaction, bool wasVerified)
     {
         var becameVerified = !wasVerified && transaction.IsVerified;
-        var isImportedTransaction = string.Equals(transaction.CreatedBy, TransactionPlaceholders.CreatedByImport, StringComparison.OrdinalIgnoreCase);
 
         if (becameVerified
-            && isImportedTransaction
             && transaction.VendorId != null
             && !string.IsNullOrWhiteSpace(transaction.Description))
         {
