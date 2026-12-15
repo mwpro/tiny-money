@@ -1,0 +1,12 @@
+{
+  "name": "tinymoney-wrapped",
+  "private": true,
+  "type": "module",
+  "description": "One-off yearly 'Wrapped' summary for the family. Not part of the app.",
+  "scripts": {
+    "wrapped": "node wrapped.mjs"
+  },
+  "dependencies": {
+    "mysql2": "3.11.5"
+  }
+}

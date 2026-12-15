@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nasz rok w tinymoney</title>
+<meta name="claude:search" content="A Spotify-Wrapped-style yearly money recap for a family, built from a personal budget app. Swipe or tap through bold full-screen colour cards with big numbers: total spending, favourite shops, top categories, biggest purchase, a day-by-day calendar, savings growth and a final summary. Story-format year in review, annual spending wrap-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,500;100,700;125,900&display=swap&subset=latin-ext" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--f:'Archivo',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#111;color:#fff;font:500 17px/1.45 var(--f);overflow:hidden}
+.deck{height:100%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.deck::-webkit-scrollbar{display:none}
+.card{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;overflow:hidden;background:var(--bg);color:var(--ink)}
+.in{position:relative;z-index:1;height:100%;overflow-y:auto;max-width:620px;margin:0 auto;display:flex;flex-direction:column;justify-content:center;gap:18px;
+ padding:max(64px,calc(env(safe-area-inset-top,0px) + 56px)) max(22px,env(safe-area-inset-right,0px)) max(84px,calc(env(safe-area-inset-bottom,0px) + 76px)) max(22px,env(safe-area-inset-left,0px))}
+.shape{position:absolute;border-radius:50%;z-index:0;pointer-events:none}
+h1,h2{font-weight:900;font-stretch:125%;line-height:1.02;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(40px,11vw,64px)}
+h2{font-size:clamp(30px,8vw,46px)}
+p{margin:0;max-width:34em}
+.k{font-size:clamp(17px,4.6vw,21px);font-weight:700}
+.big{font-weight:900;font-stretch:125%;font-size:clamp(54px,17vw,112px);line-height:.95;letter-spacing:-.02em;color:var(--ac);white-space:nowrap}
+.big small{font-size:.38em;letter-spacing:0}
+.mid{font-weight:900;font-stretch:125%;font-size:clamp(32px,9vw,54px);line-height:1;color:var(--ac);white-space:nowrap}
+.hi{color:var(--ac)}
+.soft{opacity:.78}
+.rows{display:grid;gap:10px;margin-top:4px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;font-weight:700}
+.row .n{font-variant-numeric:tabular-nums}
+.row .bar{grid-column:1/-1;height:12px;border-radius:6px;background:color-mix(in srgb,var(--ink) 14%,transparent);overflow:hidden}
+.row .bar i{display:block;height:100%;border-radius:6px;background:var(--ac);width:var(--w);transform-origin:left;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.row .sub{grid-column:1/-1;font-weight:500;font-size:14px;opacity:.75;margin-top:-4px}
+.rank{display:grid;gap:12px;counter-reset:r;margin:0;padding:0;list-style:none}
+.rank li{display:grid;grid-template-columns:2.1em minmax(0,1fr) auto;gap:10px;align-items:baseline;font-weight:700;font-size:clamp(18px,5vw,22px)}
+.rank li::before{counter-increment:r;content:counter(r);font-weight:900;font-stretch:125%;color:var(--ac)}
+.rank li span:last-child{font-variant-numeric:tabular-nums;font-size:.8em;opacity:.85;text-align:right}
+.rank small{display:block;font-weight:500;font-size:14px;opacity:.75}
+.cols{display:flex;align-items:flex-end;gap:clamp(3px,1vw,8px);height:clamp(150px,32vh,260px)}
+.cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%;font-size:13px;font-weight:700}
+.cols b{display:block;width:100%;height:var(--h);min-height:3px;border-radius:6px 6px 2px 2px;background:color-mix(in srgb,var(--ink) 30%,transparent);transform-origin:bottom;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.cols .top b{background:var(--ac)}
+.cols .low b{background:var(--ink)}
+.cal{display:grid;grid-template-columns:2.2em repeat(31,minmax(0,1fr));gap:2px;font-size:13px;font-weight:700;align-items:center}
+.cal i{aspect-ratio:1;border-radius:2px;background:color-mix(in srgb,var(--ac) var(--p),color-mix(in srgb,var(--ink) 10%,transparent))}
+.cal i.z{background:transparent;outline:1.5px solid color-mix(in srgb,var(--ink) 35%,transparent);outline-offset:-1.5px}
+.cal i.x{visibility:hidden}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;align-items:center}
+.key i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+.dots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.dots div{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;border:3px solid var(--ink)}
+.dots .ok{background:var(--ac);border-color:var(--ac);color:var(--bg)}
+.dots .na{opacity:.3}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.pair div{display:grid;gap:2px}
+.pair b{font-weight:900;font-stretch:125%;font-size:clamp(22px,6.4vw,34px);line-height:1.05;color:var(--ac)}
+.pair span{font-size:14px;font-weight:700;opacity:.8}
+.chg{display:grid;gap:8px}
+.chg div{display:grid;grid-template-columns:1.4em minmax(0,1fr) auto;gap:8px;font-weight:700;align-items:baseline}
+.chg div span:first-child{font-weight:900;color:var(--ac)}
+svg{display:block;width:100%;overflow:visible}
+.sum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 14px;padding:20px;border-radius:22px;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.sum div{display:grid;gap:2px}
+.sum span{font-size:13px;font-weight:700;opacity:.8}
+.sum b{font-weight:900;font-stretch:125%;font-size:clamp(19px,5.4vw,27px);line-height:1.1;overflow-wrap:anywhere}
+.sum .w{grid-column:1/-1}
+.note{font-size:13px;opacity:.7}
+.prog{position:fixed;z-index:5;top:max(14px,env(safe-area-inset-top,0px));left:max(14px,env(safe-area-inset-left,0px));right:max(14px,env(safe-area-inset-right,0px));display:flex;gap:4px;pointer-events:none}
+.prog i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.35);mix-blend-mode:normal}
+.prog i.on{background:#fff}
+.nav{position:fixed;z-index:5;bottom:max(16px,env(safe-area-inset-bottom,0px));left:0;right:0;display:flex;justify-content:space-between;padding:0 max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+.nav button{pointer-events:auto;width:52px;height:52px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:900 24px/1 var(--f);cursor:pointer;display:grid;place-items:center}
+.nav button:disabled{opacity:0}
+.nav button:focus-visible,.deck:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.deck:focus-visible{outline-offset:-6px}
+.pre .bar i,.pre .cols b{transform:scale(0)}
+@media (prefers-reduced-motion:reduce){.row .bar i,.cols b{transition:none}.pre .bar i,.pre .cols b{transform:none}.deck{scroll-behavior:auto}}
+@media (max-height:640px){.in{gap:12px}.cols{height:130px}}
+</style>
+</head>
+<body>
+<div class="prog" id="prog" aria-hidden="true"></div>
+<main class="deck" id="deck" tabindex="0" aria-label="Podsumowanie roku, przewijaj w bok"></main>
+<nav class="nav">
+  <button id="prev" type="button" aria-label="Poprzednia karta">‹</button>
+  <button id="next" type="button" aria-label="Następna karta">›</button>
+</nav>
+<script id="data" type="application/json">{}</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent || '{}');
+const deck = document.getElementById('deck');
+
+// ---------- formatting
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const nf = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 1 });
+const zl = (x) => nf.format(Math.round(x)) + ' zł';
+const pct = (x) => nf1.format(x) + '%';
+const MON = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+const MON_LOC = ['styczniu', 'lutym', 'marcu', 'kwietniu', 'maju', 'czerwcu', 'lipcu', 'sierpniu', 'wrześniu', 'październiku', 'listopadzie', 'grudniu'];
+const MON_GEN = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+const MON_S = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+const WD = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
+const WD_ACC = ['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w piątki', 'w soboty', 'w niedziele'];
+const WD_S = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'];
+const day = (iso) => { const [, m, d] = iso.split('-').map(Number); return `${d} ${MON_GEN[m - 1]}`; };
+const pl = (n, one, few, many) => {
+  const a = Math.abs(n) % 100, b = a % 10;
+  return n === 1 ? one : b >= 2 && b <= 4 && (a < 12 || a > 14) ? few : many;
+};
+const cnt = (n, one, few, many) => `${nf.format(n)} ${pl(n, one, few, many)}`;
+const change = (now, before) => before > 0 ? ((now - before) / before) * 100 : null;
+const row = (name, val, w, sub) => `<div class="row"><span>${esc(name)}</span><span class="n">${val}</span><div class="bar"><i style="--w:${Math.max(1, w).toFixed(1)}%"></i></div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+
+// ---------- palette: one flat colour per card
+const P = [
+  { bg: '#ff5a36', ink: '#1d0c06', ac: '#fff3dc', s: ['#ffb199', '#2340ff'] },
+  { bg: '#0d3b3a', ink: '#f4f1e8', ac: '#ff8fc7', s: ['#14524f', '#ffd23f'] },
+  { bg: '#d7f75b', ink: '#13241a', ac: '#2340ff', s: ['#c2e63a', '#ff5a36'] },
+  { bg: '#2340ff', ink: '#ffffff', ac: '#ffd23f', s: ['#3d58ff', '#ff8fc7'] },
+  { bg: '#ff8fc7', ink: '#2a0a1f', ac: '#1a2fd6', s: ['#ffb3d9', '#ff5a36'] },
+  { bg: '#ffd23f', ink: '#1d1300', ac: '#d63a12', s: ['#ffe17a', '#0d3b3a'] },
+  { bg: '#141414', ink: '#f4f1e8', ac: '#ff5a36', s: ['#262626', '#d7f75b'] },
+];
+
+// ---------- cards: each returns HTML or null (skipped when there is no data)
+const T = D.totals || {}, Y = D.year;
+const cards = [];
+const add = (f) => { try { const h = f(); if (h) cards.push(h); } catch (e) { console.warn(e); } };
+
+add(() => `
+  <p class="k">${esc(D.title || 'Nasza rodzina')}</p>
+  <div class="big">${Y}</div>
+  <h1>Nasz rok w&nbsp;tinymoney</h1>
+  ${D.texts?.intro ? `<p>${esc(D.texts.intro)}</p>` : `<p>${cnt(D.days, 'dzień', 'dni', 'dni')} zapisywania każdej złotówki. Zobaczmy, co z&nbsp;tego wyszło.</p>`}
+  <p class="soft">Przesuń w bok lub stuknij z prawej, żeby iść dalej.</p>
+  ${D.demo ? '<p class="note">Dane przykładowe — prawdziwe liczby pojawią się po podłączeniu bazy.</p>' : ''}`);
+
+add(() => T.transactions && `
+  <p class="k">W ${Y} roku zapisaliśmy</p>
+  <div class="big" data-n="${T.transactions}">${nf.format(T.transactions)}</div>
+  <h2>${pl(T.transactions, 'transakcję', 'transakcje', 'transakcji')}</h2>
+  <p>To średnio ${nf1.format(T.transactions / D.days)} dziennie.${D.busiestDay ? ` Najbardziej pracowity był ${day(D.busiestDay.date)} — ${cnt(D.busiestDay.count, 'zakup', 'zakupy', 'zakupów')} jednego dnia.` : ''}</p>
+  ${D.previous?.transactions ? `<p class="soft">Rok wcześniej: ${nf.format(D.previous.transactions)}.</p>` : ''}`);
+
+add(() => {
+  if (!T.expenses) return null;
+  const ch = change(T.expenses, D.previous?.expensesSamePeriod);
+  const max = Math.max(T.income, T.expenses);
+  const rate = T.income ? (T.net / T.income) * 100 : 0;
+  return `
+  <p class="k">Przez cały rok wydaliśmy</p>
+  <div class="big" data-n="${T.expenses}" data-z>${zl(T.expenses)}</div>
+  <p>Czyli ${zl(T.perDay)} dziennie.${ch != null ? ` To o ${pct(Math.abs(ch))} ${ch >= 0 ? 'więcej' : 'mniej'} niż w tym samym okresie ${Y - 1} roku.` : ''}</p>
+  <div class="rows">
+    ${row('Przychody', zl(T.income), (T.income / max) * 100)}
+    ${row('Wydatki', zl(T.expenses), (T.expenses / max) * 100)}
+  </div>
+  ${T.net > 0 ? `<p class="k">Zostało nam <span class="hi">${zl(T.net)}</span> — ${pct(rate)} wszystkiego, co wpłynęło.</p>` : `<p class="k">Wydatki przegoniły przychody o <span class="hi">${zl(-T.net)}</span>.</p>`}
+  ${D.excluded?.categories?.length ? `<p class="note">Bez przelewów: ${esc(D.excluded.categories.join(', '))}.</p>` : ''}`;
+});
+
+add(() => {
+  const ms = (D.months || []).filter((m) => m.count > 0);
+  if (ms.length < 2) return null;
+  const top = D.priciestMonth, low = D.cheapestMonth;
+  const max = Math.max(...ms.map((m) => m.expenses));
+  return `
+  <p class="k">Miesiąc, w którym portfel płakał</p>
+  <h1>${MON[top.m - 1][0].toUpperCase() + MON[top.m - 1].slice(1)}</h1>
+  <p>W ${MON_LOC[top.m - 1]} poszło <span class="hi">${zl(top.expenses)}</span>. Najspokojniej było w ${MON_LOC[low.m - 1]}: ${zl(low.expenses)}.</p>
+  <div class="cols" role="img" aria-label="Wydatki w kolejnych miesiącach">
+    ${D.months.map((m) => `<div class="${m.m === top.m ? 'top' : m.m === low.m ? 'low' : ''}"><b style="--h:${m.count ? (m.expenses / max) * 100 : 0}%"></b>${MON_S[m.m - 1].slice(0, 1).toUpperCase()}</div>`).join('')}
+  </div>`;
+});
+
+add(() => {
+  const c = D.categories || [];
+  if (!c.length) return null;
+  const top = c[0];
+  return `
+  <p class="k">Kategoria roku</p>
+  <h1>${esc(top.name)}</h1>
+  <p><span class="hi">${pct(top.share)}</span> wszystkich wydatków, najwięcej na: ${esc(top.topSub ?? '—')}.</p>
+  <div class="rows">${c.slice(0, 6).map((x) => row(x.name, zl(x.amount), (x.amount / top.amount) * 100)).join('')}</div>`;
+});
+
+add(() => {
+  const v = D.topVendorsByCount || [];
+  if (!v.length) return null;
+  const f = v[0];
+  return `
+  <p class="k">Nasze ulubione miejsce</p>
+  <h1>${esc(f.name)}</h1>
+  <div class="big" data-n="${f.count}"><span>${nf.format(f.count)}</span><small> ${pl(f.count, 'wizyta', 'wizyty', 'wizyt')}</small></div>
+  <p>Średnio co ${nf1.format(D.days / f.count)} ${D.days / f.count < 2 ? 'dzień' : 'dni'}, po ${zl(f.avg)} za razem.</p>
+  <ol class="rank">${v.slice(1).map((x) => `<li><span>${esc(x.name)}</span><span>${cnt(x.count, 'raz', 'razy', 'razy')}</span></li>`).join('')}</ol>`;
+});
+
+add(() => {
+  const v = D.topVendorsByAmount || [];
+  if (!v.length) return null;
+  return `
+  <p class="k">Najwięcej pieniędzy zostawiliśmy w</p>
+  <h1>${esc(v[0].name)}</h1>
+  <div class="mid">${zl(v[0].amount)}</div>
+  <ol class="rank">${v.slice(1).map((x) => `<li><span>${esc(x.name)}<small>${cnt(x.count, 'płatność', 'płatności', 'płatności')}</small></span><span>${zl(x.amount)}</span></li>`).join('')}</ol>
+  <p class="soft">W sumie płaciliśmy w ${cnt(D.vendorCount, 'miejscu', 'miejscach', 'miejscach')}.</p>`;
+});
+
+add(() => {
+  const s = D.small;
+  if (!s?.count) return null;
+  return `
+  <p class="k">Drobne, a jednak</p>
+  <div class="big">${zl(s.amount)}</div>
+  <h2>w ${cnt(s.count, 'zakupie', 'zakupach', 'zakupach')} poniżej ${s.limit}&nbsp;zł</h2>
+  ${s.topVendor ? `<p>${cnt(s.topVendor.count, 'raz', 'razy', 'razy')} w ${esc(s.topVendor.name)} — razem ${zl(s.topVendor.amount)}.</p>` : ''}
+  <p class="soft">Kawa tu, bułka tam. Średnio ${zl(s.amount / 12)} miesięcznie.</p>`;
+});
+
+add(() => {
+  const b = D.biggest || [];
+  if (!b.length) return null;
+  const f = b[0];
+  return `
+  <p class="k">Największy wydatek roku</p>
+  <div class="big">${zl(f.amount)}</div>
+  <h2>${esc(f.description || f.vendor || f.sub)}</h2>
+  <p>${day(f.date)}${f.vendor && f.description ? `, ${esc(f.vendor)}` : ''} · ${esc(f.sub ?? '')}</p>
+  <ol class="rank">${b.slice(1, 5).map((x) => `<li><span>${esc(x.description || x.vendor || x.sub)}<small>${day(x.date)}</small></span><span>${zl(x.amount)}</span></li>`).join('')}</ol>`;
+});
+
+add(() => {
+  const c = D.calendar || [];
+  if (!c.length) return null;
+  const sorted = c.filter((x) => x > 0).sort((a, b) => a - b);
+  const q = (x) => { let i = 0; while (i < sorted.length && sorted[i] < x) i++; return 15 + (i / sorted.length) * 85; };
+  let cells = '', k = 0;
+  for (let m = 0; m < 12; m++) {
+    const len = new Date(Date.UTC(Y, m + 1, 0)).getUTCDate();
+    cells += `<span>${MON_S[m]}</span>`;
+    for (let d = 0; d < 31; d++) {
+      if (d >= len || k >= c.length) { cells += '<i class="x"></i>'; continue; }
+      const v = c[k++];
+      cells += v ? `<i style="--p:${q(v).toFixed(0)}%"></i>` : '<i class="z"></i>';
+    }
+  }
+  const st = D.longestNoSpendStreak;
+  return `
+  <p class="k">Nasz rok dzień po dniu</p>
+  <h2>${cnt(D.noSpendDays, 'dzień', 'dni', 'dni')} bez wydawania ani grosza</h2>
+  <div class="cal" role="img" aria-label="Kalendarz wydatków: im ciemniej, tym więcej">${cells}</div>
+  <div class="key"><span><i style="background:var(--ac)"></i>dużo</span><span><i style="background:color-mix(in srgb,var(--ac) 20%,transparent)"></i>mało</span><span><i style="outline:1.5px solid var(--ink);outline-offset:-1.5px"></i>zero</span></div>
+  <p>${st?.days > 1 ? `Najdłuższa przerwa: ${cnt(st.days, 'dzień', 'dni', 'dni')} z rzędu, do ${day(st.end)}. ` : ''}${D.priciestDay ? `Najdroższy dzień: ${day(D.priciestDay.date)} — <span class="hi">${zl(D.priciestDay.amount)}</span>.` : ''}</p>`;
+});
+
+add(() => {
+  const w = D.weekdays || [];
+  if (!w.some((x) => x.count)) return null;
+  const top = [...w].sort((a, b) => b.amount - a.amount)[0];
+  const max = top.amount;
+  return `
+  <p class="k">Dzień tygodnia, który kocha zakupy</p>
+  <h1>${WD[top.d][0].toUpperCase() + WD[top.d].slice(1)}</h1>
+  <p>${WD_ACC[top.d][0].toUpperCase() + WD_ACC[top.d].slice(1)} wydaliśmy łącznie <span class="hi">${zl(top.amount)}</span>.</p>
+  <div class="rows">${w.map((x) => row(WD[x.d], zl(x.amount), (x.amount / max) * 100)).join('')}</div>`;
+});
+
+add(() => {
+  const g = D.growth || [], d = D.decline || [];
+  if (!g.length && !d.length) return null;
+  const line = (x, s) => `<div><span>${s}</span><span>${esc(x.name)}</span><span>${x.diff > 0 ? '+' : '−'}${zl(Math.abs(x.diff))}</span></div>`;
+  return `
+  <p class="k">Co się zmieniło od ${Y - 1}?</p>
+  ${g[0] ? `<h2>Najbardziej urosło: ${esc(g[0].name)}</h2>
+  <p>${zl(g[0].prevAmount)} → <span class="hi">${zl(g[0].amount)}</span></p>` : ''}
+  ${g.length ? `<div class="chg">${g.map((x) => line(x, '↑')).join('')}</div>` : ''}
+  ${d.length ? `<p class="k">A tu zaoszczędziliśmy</p><div class="chg">${d.map((x) => line(x, '↓')).join('')}</div>` : ''}
+  <p class="note">Porównanie z tym samym okresem ${Y - 1} roku (do ${day(D.previous.cutoff)}).</p>`;
+});
+
+add(() => {
+  const t = D.tags || [];
+  if (!t.length) return null;
+  const range = (x) => x.from === x.to ? day(x.from) : `${day(x.from)} – ${day(x.to)}`;
+  return `
+  <p class="k">Projekty roku</p>
+  <h1>${esc(t[0].name)}</h1>
+  <div class="mid">${zl(t[0].amount)}</div>
+  <p>${range(t[0])}, ${cnt(t[0].count, 'wydatek', 'wydatki', 'wydatków')}.</p>
+  <ol class="rank">${t.slice(1).map((x) => `<li><span>${esc(x.name)}<small>${range(x)}</small></span><span>${zl(x.amount)}</span></li>`).join('')}</ol>`;
+});
+
+add(() => {
+  const n = D.newVendors;
+  if (!n?.count) return null;
+  return `
+  <p class="k">Nowe miejsca na mapie</p>
+  <div class="big">${nf.format(n.count)}</div>
+  <h2>${pl(n.count, 'nowe miejsce', 'nowe miejsca', 'nowych miejsc')}, w których płaciliśmy pierwszy raz</h2>
+  <ol class="rank">${n.top.map((x) => `<li><span>${esc(x.name)}</span><span>${zl(x.amount)}</span></li>`).join('')}</ol>
+  ${D.loyalVendor ? `<p class="soft">A najwierniej wracaliśmy do: ${esc(D.loyalVendor.name)} (${cnt(D.loyalVendor.months, 'miesiąc', 'miesiące', 'miesięcy')}).</p>` : ''}`;
+});
+
+add(() => {
+  const b = D.budget;
+  if (!b?.months?.length) return null;
+  const by = new Map(b.months.map((x) => [x.m, x]));
+  return `
+  <p class="k">Budżet kontra rzeczywistość</p>
+  <h2>Zmieściliśmy się w budżecie w ${b.monthsWithin} z ${cnt(b.months.length, 'miesiąca', 'miesięcy', 'miesięcy')}</h2>
+  <div class="dots" role="img" aria-label="Miesiące w budżecie zaznaczone kolorem">${MON_S.map((s, i) => { const x = by.get(i + 1); return `<div class="${!x ? 'na' : x.actual <= x.planned ? 'ok' : ''}">${s}</div>`; }).join('')}</div>
+  ${b.mostOftenOver ? `<p>Najczęściej przekraczane: <span class="hi">${esc(b.mostOftenOver.name)}</span> — ${cnt(b.mostOftenOver.months, 'miesiąc', 'miesiące', 'miesięcy')}.</p>` : ''}
+  <p class="note">Liczone tylko dla podkategorii, które miały budżet.</p>`;
+});
+
+add(() => {
+  const s = D.savings;
+  if (!s || s.series.length < 2) return null;
+  const up = s.end - s.start;
+  return `
+  <p class="k">Oszczędności ${up >= 0 ? 'urosły o' : 'zmalały o'}</p>
+  <div class="big">${zl(Math.abs(up))}</div>
+  <svg id="sav" height="150" role="img" aria-label="Saldo oszczędności miesiąc po miesiącu"></svg>
+  <div class="pair">
+    <div><span>Na koniec ${s.startPeriod.slice(0, 4)}</span><b>${zl(s.start)}</b></div>
+    <div><span>${MON[+s.endPeriod.slice(5) - 1]} ${s.endPeriod.slice(0, 4)}</span><b>${zl(s.end)}</b></div>
+  </div>
+  ${s.deposited ? `<p class="soft">Z tego wpłaty: ${zl(s.deposited)}${s.withdrawn ? `, wypłaty: ${zl(s.withdrawn)}` : ''}.</p>` : ''}`;
+});
+
+add(() => {
+  const a = D.ai;
+  if (!a?.verified) return null;
+  const ok = (a.subOk / a.verified) * 100;
+  return `
+  <p class="k">Nasz pomocnik AI</p>
+  <div class="big">${pct(ok)}</div>
+  <h2>trafionych kategorii</h2>
+  <p>AI podpowiedziało ${cnt(a.total, 'transakcję', 'transakcje', 'transakcji')}, a sklep zgadło ${cnt(a.vendorOk, 'raz', 'razy', 'razy')}.</p>`;
+});
+
+add(() => {
+  const c = D.categories?.[0], v = D.topVendorsByCount?.[0], m = D.priciestMonth, b = D.biggest?.[0];
+  return `
+  <p class="k">${esc(D.title || 'Nasza rodzina')} · ${Y}</p>
+  <h1>To był rok!</h1>
+  <div class="sum">
+    <div><span>Wydatki</span><b>${zl(T.expenses || 0)}</b></div>
+    <div><span>Zostało</span><b>${zl(T.net || 0)}</b></div>
+    ${c ? `<div><span>Kategoria roku</span><b>${esc(c.name)}</b></div>` : ''}
+    ${v ? `<div><span>Ulubione miejsce</span><b>${esc(v.name)}</b></div>` : ''}
+    ${m ? `<div><span>Najdroższy miesiąc</span><b>${MON[m.m - 1]}</b></div>` : ''}
+    <div><span>Transakcje</span><b>${nf.format(T.transactions || 0)}</b></div>
+    ${b ? `<div class="w"><span>Największy wydatek</span><b>${esc(b.description || b.vendor)} · ${zl(b.amount)}</b></div>` : ''}
+  </div>
+  <p>${D.texts?.outro ? esc(D.texts.outro) : `Do zobaczenia w ${Y + 1}!`}</p>`;
+});
+
+// ---------- render
+const shapes = (i) => {
+  const p = P[i % P.length], r = (n) => ((i * 7919 + n * 104729) % 1000) / 1000;
+  return [
+    `<div class="shape" style="width:${70 + r(1) * 50}vmax;height:${70 + r(1) * 50}vmax;background:${p.s[0]};right:${-45 - r(2) * 20}vmax;${i % 2 ? 'top' : 'bottom'}:${-40 - r(3) * 25}vmax"></div>`,
+    `<div class="shape" style="width:${14 + r(4) * 10}vmax;height:${14 + r(4) * 10}vmax;border:${2 + r(5) * 1.5}vmax solid ${p.s[1]};${i % 2 ? 'left' : 'right'}:${-9 - r(6) * 3}vmax;${i % 2 ? 'bottom' : 'top'}:${-8 - r(7) * 3}vmax"></div>`,
+  ].join('');
+};
+deck.innerHTML = cards.map((h, i) => {
+  const p = P[i % P.length];
+  return `<section class="card pre" style="--bg:${p.bg};--ink:${p.ink};--ac:${p.ac}" aria-label="Karta ${i + 1} z ${cards.length}">${shapes(i)}<div class="in">${h}</div></section>`;
+}).join('');
+const els = [...deck.children];
+document.getElementById('prog').innerHTML = els.map(() => '<i></i>').join('');
+const bars = [...document.getElementById('prog').children];
+
+// savings line, drawn at its real width
+function drawSav() {
+  const svg = document.getElementById('sav');
+  if (!svg || !D.savings) return;
+  const s = D.savings.series, W = svg.clientWidth || 300, H = 150, pad = 8;
+  const vals = s.map((x) => x.balance), lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const pts = vals.map((v, i) => [pad + (i / (vals.length - 1)) * (W - 2 * pad), H - pad - ((v - lo) / span) * (H - 2 * pad)]);
+  const line = pts.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = `<polygon points="${pad},${H} ${line} ${W - pad},${H}" fill="var(--ink)" opacity=".12"/><polyline points="${line}" fill="none" stroke="var(--ac)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="8" fill="var(--ac)"/>`;
+}
+function fit() {
+  for (const el of document.querySelectorAll('.big,.mid')) {
+    el.style.fontSize = '';
+    let fs = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 1 && fs > 24) el.style.fontSize = (fs -= 2) + 'px';
+  }
+}
+const fitObs = new ResizeObserver(fit);
+fitObs.observe(deck);
+document.fonts?.ready.then(fit);
+const savObs = new ResizeObserver(drawSav);
+if (document.getElementById('sav')) savObs.observe(document.getElementById('sav'));
+
+// count-up for big numbers when a card first shows
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function countUp(card) {
+  if (reduce) return;
+  for (const el of card.querySelectorAll('[data-n]')) {
+    const target = +el.dataset.n, isZl = 'z' in el.dataset, t0 = performance.now();
+    const node = el.querySelector('span') || el;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 1100), v = target * (1 - (1 - k) ** 3);
+      node.textContent = isZl ? zl(v) : nf.format(Math.round(v));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+}
+
+let cur = -1;
+function setCur(i) {
+  if (i === cur) return;
+  cur = i;
+  bars.forEach((b, j) => b.classList.toggle('on', j <= i));
+  const card = els[i];
+  if (card.classList.contains('pre')) { card.classList.remove('pre'); countUp(card); }
+  document.getElementById('prev').disabled = i === 0;
+  document.getElementById('next').disabled = i === els.length - 1;
+}
+const go = (i) => {
+  i = Math.max(0, Math.min(els.length - 1, i));
+  els[i].scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', inline: 'start', block: 'nearest' });
+};
+deck.addEventListener('scroll', () => setCur(Math.round(deck.scrollLeft / deck.clientWidth)), { passive: true });
+document.getElementById('prev').addEventListener('click', () => go(cur - 1));
+document.getElementById('next').addEventListener('click', () => go(cur + 1));
+deck.addEventListener('click', (e) => {
+  if (e.target.closest('button,a') || getSelection().toString()) return;
+  go(cur + (e.clientX < innerWidth * 0.3 ? -1 : 1));
+});
+addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(cur + 1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); }
+});
+setCur(0);
+}
+</script>
+</body>
+</html>
