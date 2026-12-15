@@ -1,0 +1,44 @@
+[
+  {
+    "id": "pizza",
+    "after": "weekdays",
+    "kicker": "Rodzinna tradycja",
+    "title": "Weekend zaczyna się od jedzenia na mieście",
+    "big": "49 z 53",
+    "text": "wyjść do restauracji przypadło na piątek albo sobotę. Od poniedziałku do czwartku tylko 4 razy, wszystkie w czasie urlopu w lipcu.",
+    "cols": [
+      { "label": "pn", "value": 1 },
+      { "label": "wt", "value": 1 },
+      { "label": "śr", "value": 1 },
+      { "label": "cz", "value": 1 },
+      { "label": "pt", "value": 22, "hi": true },
+      { "label": "sb", "value": 27, "hi": true },
+      { "label": "nd", "value": 0 }
+    ],
+    "note": "Podkategoria Restauracje, 2026."
+  },
+  {
+    "id": "basket",
+    "after": "vendors-amount",
+    "kicker": "Domowy wskaźnik inflacji",
+    "title": "Średni paragon w Biedronce",
+    "big": "+17%",
+    "bars": [
+      { "label": "2025", "value": 152.18, "display": "152 zł", "note": "103 zakupy" },
+      { "label": "2026", "value": 178.09, "display": "178 zł", "note": "114 zakupów" }
+    ],
+    "text": "Chodziliśmy częściej i za każdym razem wynosiliśmy więcej."
+  },
+  {
+    "id": "subscriptions",
+    "kicker": "Ciche koszty",
+    "title": "Subskrypcje",
+    "big": "948 zł",
+    "text": "Co miesiąc, bez wyjątku, 24 płatności w roku.",
+    "list": [
+      { "label": "Netflix", "value": "588 zł", "note": "12 × 49 zł" },
+      { "label": "Spotify", "value": "360 zł", "note": "12 × 29,99 zł" }
+    ],
+    "after_text": "To około 2,60 zł dziennie, nawet w dni, kiedy nikt nic nie oglądał ani nie słuchał."
+  }
+]

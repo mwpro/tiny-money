@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nasz rok w tinymoney</title>
-<meta name="claude:search" content="A Spotify-Wrapped-style yearly money recap for a family, built from a personal budget app. Swipe or tap through bold full-screen colour cards with big numbers: total spending, favourite shops, top categories, biggest purchase, a day-by-day calendar, savings growth and a final summary. Story-format year in review, annual spending wrap-up.">
+<meta name="claude:search" content="A Spotify-Wrapped-style yearly money recap for a family, built from a personal budget app. Swipe or tap through bold full-screen colour cards with big numbers: total spending, favourite shops, top categories, biggest purchase, a day-by-day calendar, extra fun-fact slides and a final summary. Story-format year in review, annual spending wrap-up.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,500;100,700;125,900&display=swap&subset=latin-ext" rel="stylesheet">
@@ -131,9 +131,9 @@ const P = [
 // ---------- cards: each returns HTML or null (skipped when there is no data)
 const T = D.totals || {}, Y = D.year;
 const cards = [];
-const add = (f) => { try { const h = f(); if (h) cards.push(h); } catch (e) { console.warn(e); } };
+const add = (id, f) => { try { const h = f(); if (h) cards.push({ id, h }); } catch (e) { console.warn(e); } };
 
-add(() => `
+add('intro', () => `
   <p class="k">${esc(D.title || 'Nasza rodzina')}</p>
   <div class="big">${Y}</div>
   <h1>Nasz rok w&nbsp;tinymoney</h1>
@@ -141,14 +141,14 @@ add(() => `
   <p class="soft">Przesuń w bok lub stuknij z prawej, żeby iść dalej.</p>
   ${D.demo ? '<p class="note">Dane przykładowe — prawdziwe liczby pojawią się po podłączeniu bazy.</p>' : ''}`);
 
-add(() => T.transactions && `
+add('count', () => T.transactions && `
   <p class="k">W ${Y} roku zapisaliśmy</p>
   <div class="big" data-n="${T.transactions}">${nf.format(T.transactions)}</div>
   <h2>${pl(T.transactions, 'transakcję', 'transakcje', 'transakcji')}</h2>
   <p>To średnio ${nf1.format(T.transactions / D.days)} dziennie.${D.busiestDay ? ` Najbardziej pracowity był ${day(D.busiestDay.date)} — ${cnt(D.busiestDay.count, 'zakup', 'zakupy', 'zakupów')} jednego dnia.` : ''}</p>
   ${D.previous?.transactions ? `<p class="soft">Rok wcześniej: ${nf.format(D.previous.transactions)}.</p>` : ''}`);
 
-add(() => {
+add('money', () => {
   if (!T.expenses) return null;
   const ch = change(T.expenses, D.previous?.expensesSamePeriod);
   const max = Math.max(T.income, T.expenses);
@@ -165,7 +165,7 @@ add(() => {
   ${D.excluded?.categories?.length ? `<p class="note">Bez przelewów: ${esc(D.excluded.categories.join(', '))}.</p>` : ''}`;
 });
 
-add(() => {
+add('months', () => {
   const ms = (D.months || []).filter((m) => m.count > 0);
   if (ms.length < 2) return null;
   const top = D.priciestMonth, low = D.cheapestMonth;
@@ -179,7 +179,7 @@ add(() => {
   </div>`;
 });
 
-add(() => {
+add('categories', () => {
   const c = D.categories || [];
   if (!c.length) return null;
   const top = c[0];
@@ -190,7 +190,7 @@ add(() => {
   <div class="rows">${c.slice(0, 6).map((x) => row(x.name, zl(x.amount), (x.amount / top.amount) * 100)).join('')}</div>`;
 });
 
-add(() => {
+add('vendors-count', () => {
   const v = D.topVendorsByCount || [];
   if (!v.length) return null;
   const f = v[0];
@@ -202,7 +202,7 @@ add(() => {
   <ol class="rank">${v.slice(1).map((x) => `<li><span>${esc(x.name)}</span><span>${cnt(x.count, 'raz', 'razy', 'razy')}</span></li>`).join('')}</ol>`;
 });
 
-add(() => {
+add('vendors-amount', () => {
   const v = D.topVendorsByAmount || [];
   if (!v.length) return null;
   return `
@@ -213,7 +213,7 @@ add(() => {
   <p class="soft">W sumie płaciliśmy w ${cnt(D.vendorCount, 'miejscu', 'miejscach', 'miejscach')}.</p>`;
 });
 
-add(() => {
+add('small', () => {
   const s = D.small;
   if (!s?.count) return null;
   return `
@@ -224,7 +224,7 @@ add(() => {
   <p class="soft">Kawa tu, bułka tam. Średnio ${zl(s.amount / 12)} miesięcznie.</p>`;
 });
 
-add(() => {
+add('biggest', () => {
   const b = D.biggest || [];
   if (!b.length) return null;
   const f = b[0];
@@ -236,7 +236,7 @@ add(() => {
   <ol class="rank">${b.slice(1, 5).map((x) => `<li><span>${esc(x.description || x.vendor || x.sub)}<small>${day(x.date)}</small></span><span>${zl(x.amount)}</span></li>`).join('')}</ol>`;
 });
 
-add(() => {
+add('calendar', () => {
   const c = D.calendar || [];
   if (!c.length) return null;
   const sorted = c.filter((x) => x > 0).sort((a, b) => a - b);
@@ -260,7 +260,7 @@ add(() => {
   <p>${st?.days > 1 ? `Najdłuższa przerwa: ${cnt(st.days, 'dzień', 'dni', 'dni')} z rzędu, do ${day(st.end)}. ` : ''}${D.priciestDay ? `Najdroższy dzień: ${day(D.priciestDay.date)} — <span class="hi">${zl(D.priciestDay.amount)}</span>.` : ''}</p>`;
 });
 
-add(() => {
+add('weekdays', () => {
   const w = D.weekdays || [];
   if (!w.some((x) => x.count)) return null;
   const top = [...w].sort((a, b) => b.amount - a.amount)[0];
@@ -272,7 +272,7 @@ add(() => {
   <div class="rows">${w.map((x) => row(WD[x.d], zl(x.amount), (x.amount / max) * 100)).join('')}</div>`;
 });
 
-add(() => {
+add('changes', () => {
   const g = D.growth || [], d = D.decline || [];
   if (!g.length && !d.length) return null;
   const line = (x, s) => `<div><span>${s}</span><span>${esc(x.name)}</span><span>${x.diff > 0 ? '+' : '−'}${zl(Math.abs(x.diff))}</span></div>`;
@@ -285,7 +285,7 @@ add(() => {
   <p class="note">Porównanie z tym samym okresem ${Y - 1} roku (do ${day(D.previous.cutoff)}).</p>`;
 });
 
-add(() => {
+add('tags', () => {
   const t = D.tags || [];
   if (!t.length) return null;
   const range = (x) => x.from === x.to ? day(x.from) : `${day(x.from)} – ${day(x.to)}`;
@@ -297,7 +297,7 @@ add(() => {
   <ol class="rank">${t.slice(1).map((x) => `<li><span>${esc(x.name)}<small>${range(x)}</small></span><span>${zl(x.amount)}</span></li>`).join('')}</ol>`;
 });
 
-add(() => {
+add('new-vendors', () => {
   const n = D.newVendors;
   if (!n?.count) return null;
   return `
@@ -308,7 +308,7 @@ add(() => {
   ${D.loyalVendor ? `<p class="soft">A najwierniej wracaliśmy do: ${esc(D.loyalVendor.name)} (${cnt(D.loyalVendor.months, 'miesiąc', 'miesiące', 'miesięcy')}).</p>` : ''}`;
 });
 
-add(() => {
+add('budget', () => {
   const b = D.budget;
   if (!b?.months?.length) return null;
   const by = new Map(b.months.map((x) => [x.m, x]));
@@ -320,22 +320,7 @@ add(() => {
   <p class="note">Liczone tylko dla podkategorii, które miały budżet.</p>`;
 });
 
-add(() => {
-  const s = D.savings;
-  if (!s || s.series.length < 2) return null;
-  const up = s.end - s.start;
-  return `
-  <p class="k">Oszczędności ${up >= 0 ? 'urosły o' : 'zmalały o'}</p>
-  <div class="big">${zl(Math.abs(up))}</div>
-  <svg id="sav" height="150" role="img" aria-label="Saldo oszczędności miesiąc po miesiącu"></svg>
-  <div class="pair">
-    <div><span>Na koniec ${s.startPeriod.slice(0, 4)}</span><b>${zl(s.start)}</b></div>
-    <div><span>${MON[+s.endPeriod.slice(5) - 1]} ${s.endPeriod.slice(0, 4)}</span><b>${zl(s.end)}</b></div>
-  </div>
-  ${s.deposited ? `<p class="soft">Z tego wpłaty: ${zl(s.deposited)}${s.withdrawn ? `, wypłaty: ${zl(s.withdrawn)}` : ''}.</p>` : ''}`;
-});
-
-add(() => {
+add('ai', () => {
   const a = D.ai;
   if (!a?.verified) return null;
   const ok = (a.subOk / a.verified) * 100;
@@ -346,7 +331,7 @@ add(() => {
   <p>AI podpowiedziało ${cnt(a.total, 'transakcję', 'transakcje', 'transakcji')}, a sklep zgadło ${cnt(a.vendorOk, 'raz', 'razy', 'razy')}.</p>`;
 });
 
-add(() => {
+add('summary', () => {
   const c = D.categories?.[0], v = D.topVendorsByCount?.[0], m = D.priciestMonth, b = D.biggest?.[0];
   return `
   <p class="k">${esc(D.title || 'Nasza rodzina')} · ${Y}</p>
@@ -363,6 +348,31 @@ add(() => {
   <p>${D.texts?.outro ? esc(D.texts.outro) : `Do zobaczenia w ${Y + 1}!`}</p>`;
 });
 
+// ---------- extra slides written by hand or by an agent (out/extras.json, see CIEKAWOSTKI.md)
+const para = (t) => (Array.isArray(t) ? t : t ? [t] : []).map((x) => `<p>${esc(x)}</p>`).join('');
+const extra = (x) => {
+  const bars = x.bars || [], max = Math.max(...bars.map((b) => +b.value || 0), 1);
+  const cols = x.cols || [], cmax = Math.max(...cols.map((b) => +b.value || 0), 1);
+  return [
+    x.kicker ? `<p class="k">${esc(x.kicker)}</p>` : '',
+    x.title ? `<h${x.big ? 2 : 1}>${esc(x.title)}</h${x.big ? 2 : 1}>` : '',
+    x.big ? `<div class="big">${esc(x.big)}${x.bigSmall ? `<small> ${esc(x.bigSmall)}</small>` : ''}</div>` : '',
+    para(x.text),
+    bars.length ? `<div class="rows">${bars.map((b) => row(b.label, esc(b.display ?? nf.format(b.value)), ((+b.value || 0) / max) * 100, b.note && esc(b.note))).join('')}</div>` : '',
+    cols.length ? `<div class="cols" role="img" aria-label="${esc(x.title || '')}">${cols.map((c) => `<div class="${c.hi ? 'top' : ''}"><b style="--h:${((+c.value || 0) / cmax) * 100}%"></b>${esc(c.label)}</div>`).join('')}</div>` : '',
+    (x.list || []).length ? `<ol class="rank">${x.list.map((l) => `<li><span>${esc(l.label)}${l.note ? `<small>${esc(l.note)}</small>` : ''}</span><span>${esc(l.value ?? '')}</span></li>`).join('')}</ol>` : '',
+    para(x.after_text),
+    x.note ? `<p class="note">${esc(x.note)}</p>` : '',
+  ].join('');
+};
+for (const x of D.extras || []) {
+  try {
+    const at = cards.findIndex((c) => c.id === (x.after || 'summary-before'));
+    const pos = at >= 0 ? at + 1 : cards.findIndex((c) => c.id === 'summary');
+    cards.splice(pos < 0 ? cards.length : pos, 0, { id: x.id || 'extra', h: extra(x) });
+  } catch (e) { console.warn(e); }
+}
+
 // ---------- render
 const shapes = (i) => {
   const p = P[i % P.length], r = (n) => ((i * 7919 + n * 104729) % 1000) / 1000;
@@ -371,7 +381,7 @@ const shapes = (i) => {
     `<div class="shape" style="width:${14 + r(4) * 10}vmax;height:${14 + r(4) * 10}vmax;border:${2 + r(5) * 1.5}vmax solid ${p.s[1]};${i % 2 ? 'left' : 'right'}:${-9 - r(6) * 3}vmax;${i % 2 ? 'bottom' : 'top'}:${-8 - r(7) * 3}vmax"></div>`,
   ].join('');
 };
-deck.innerHTML = cards.map((h, i) => {
+deck.innerHTML = cards.map(({ h }, i) => {
   const p = P[i % P.length];
   return `<section class="card pre" style="--bg:${p.bg};--ink:${p.ink};--ac:${p.ac}" aria-label="Karta ${i + 1} z ${cards.length}">${shapes(i)}<div class="in">${h}</div></section>`;
 }).join('');
@@ -379,17 +389,6 @@ const els = [...deck.children];
 document.getElementById('prog').innerHTML = els.map(() => '<i></i>').join('');
 const bars = [...document.getElementById('prog').children];
 
-// savings line, drawn at its real width
-function drawSav() {
-  const svg = document.getElementById('sav');
-  if (!svg || !D.savings) return;
-  const s = D.savings.series, W = svg.clientWidth || 300, H = 150, pad = 8;
-  const vals = s.map((x) => x.balance), lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
-  const pts = vals.map((v, i) => [pad + (i / (vals.length - 1)) * (W - 2 * pad), H - pad - ((v - lo) / span) * (H - 2 * pad)]);
-  const line = pts.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ');
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = `<polygon points="${pad},${H} ${line} ${W - pad},${H}" fill="var(--ink)" opacity=".12"/><polyline points="${line}" fill="none" stroke="var(--ac)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="8" fill="var(--ac)"/>`;
-}
 function fit() {
   for (const el of document.querySelectorAll('.big,.mid')) {
     el.style.fontSize = '';
@@ -400,8 +399,6 @@ function fit() {
 const fitObs = new ResizeObserver(fit);
 fitObs.observe(deck);
 document.fonts?.ready.then(fit);
-const savObs = new ResizeObserver(drawSav);
-if (document.getElementById('sav')) savObs.observe(document.getElementById('sav'));
 
 // count-up for big numbers when a card first shows
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;

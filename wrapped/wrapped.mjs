@@ -1,6 +1,7 @@
 // tinymoney Wrapped — one-off yearly summary for the family.
 // Reads the tinymoney database (read-only), computes stats in JS and writes:
 //   out/data.json    – computed stats (inspect / tweak before publishing)
+//   out/transactions.csv – raw transactions (this year + previous) for finding curiosities
 //   out/wrapped.html – template.html with the stats embedded (publish as a Claude artifact)
 //
 // Usage:
@@ -13,6 +14,7 @@
 //   --exclude-subcategories "A,B"   same for subcategories
 //   --title "..."                   name shown on the first card
 //   --demo                          mark the output as sample data
+// Extra slides: out/extras.json (see CIEKAWOSTKI.md) is merged in on every render.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,8 +37,14 @@ if (args['from-json']) {
     excludeSubcategories: list(args['exclude-subcategories']),
   });
   if (args.demo) data.demo = true;
+  writeCsv(path.join(outDir, 'transactions.csv'), raw.transactions, raw.tags);
   fs.writeFileSync(path.join(outDir, 'data.json'), JSON.stringify(data, null, 2));
   console.log(`Wrote ${path.join(outDir, 'data.json')}`);
+}
+const extrasPath = path.join(outDir, 'extras.json');
+if (fs.existsSync(extrasPath)) {
+  data = { ...data, extras: JSON.parse(fs.readFileSync(extrasPath, 'utf8')) };
+  console.log(`Merged ${data.extras.length} extra slide(s) from ${extrasPath}`);
 }
 const template = fs.readFileSync(path.join(here, 'template.html'), 'utf8');
 const html = template.replace(
@@ -47,6 +55,17 @@ fs.writeFileSync(path.join(outDir, 'wrapped.html'), html);
 console.log(`Wrote ${path.join(outDir, 'wrapped.html')}`);
 
 // ---------------------------------------------------------------- helpers
+
+// All verified transactions of the year and the year before, one per line, for ad-hoc exploration.
+function writeCsv(file, txs, tags) {
+  const byTx = new Map();
+  for (const t of tags) byTx.set(t.txId, [...(byTx.get(t.txId) ?? []), t.tag]);
+  const cell = (v) => (v == null ? '' : /[",\n;]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const cols = ['id', 'date', 'amount', 'isExpense', 'vendor', 'cat', 'sub', 'description', 'tags'];
+  const lines = txs.map((t) => cols.map((c) => cell(c === 'tags' ? (byTx.get(t.id) ?? []).join('|') : c === 'isExpense' ? Number(t.isExpense) : t[c])).join(','));
+  fs.writeFileSync(file, [cols.join(','), ...lines].join('\n'));
+  console.log(`Wrote ${file} (${txs.length} rows)`);
+}
 
 function parseArgs(argv) {
   const o = {};
@@ -113,10 +132,6 @@ async function loadRaw(opts, year) {
       budgets: await q(
         `SELECT b.year, b.month, b.amount, b.subcategory_id AS subId, s.name AS sub
            FROM budget b JOIN subcategory s ON s.id = b.subcategory_id WHERE b.year = ?`, [year]),
-      savings: await safe(() => q(
-        `SELECT ss.period, SUM(ss.balance) AS balance, SUM(ss.deposited) AS deposited, SUM(ss.withdrawn) AS withdrawn
-           FROM savings_snapshot ss WHERE ss.period BETWEEN ? AND ? GROUP BY ss.period ORDER BY ss.period`,
-        [`${year - 1}-12`, `${year}-12`])),
       ai: await safe(() => q(
         `SELECT COUNT(*) AS total, SUM(vendor_correct = 1) AS vendorOk, SUM(subcategory_correct = 1) AS subOk,
                 SUM(verified_at IS NOT NULL) AS verified
@@ -268,20 +283,6 @@ export function computeStats(raw, cfg) {
     };
   }
 
-  // savings snapshots (balance at the end of each month, all accounts)
-  let savings = null;
-  if (raw.savings?.length) {
-    const s = raw.savings.map((x) => ({ period: x.period, balance: Number(x.balance), deposited: Number(x.deposited), withdrawn: Number(x.withdrawn) }));
-    const start = s.find((x) => x.period === `${year - 1}-12`) ?? s[0];
-    const yearRows = s.filter((x) => x.period.startsWith(String(year)));
-    const end = yearRows.at(-1) ?? s.at(-1);
-    savings = {
-      startPeriod: start.period, start: r2(start.balance), endPeriod: end.period, end: r2(end.balance),
-      deposited: sum(yearRows, (x) => x.deposited), withdrawn: sum(yearRows, (x) => x.withdrawn),
-      series: yearRows.map((x) => ({ period: x.period, balance: r2(x.balance) })),
-    };
-  }
-
   const ai = raw.ai?.[0] && Number(raw.ai[0].total) > 0
     ? { total: Number(raw.ai[0].total), verified: Number(raw.ai[0].verified), vendorOk: Number(raw.ai[0].vendorOk), subOk: Number(raw.ai[0].subOk) }
     : null;
@@ -310,7 +311,7 @@ export function computeStats(raw, cfg) {
     calendar, noSpendDays, longestNoSpendStreak: { days: bestStreak, end: bestStreakEnd },
     busiestDay, priciestDay, weekdays,
     small: { limit: SMALL, count: small.length, amount: sum(small), topVendor: smallTopVendor ? { name: smallTopVendor.name, count: smallTopVendor.count, amount: smallTopVendor.amount } : null },
-    tags, budget, savings, ai,
+    tags, budget, ai,
     // Free texts shown on cards; fill in by hand or ask Claude, then re-render with --from-json.
     texts: { intro: '', outro: '' },
   };
